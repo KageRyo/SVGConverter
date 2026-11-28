@@ -35,8 +35,8 @@ svgconverter ./images --output-dir ./svg-output --recursive --json
 | `error` | 物件或 null | 整體操作失敗，含字串 `error` 與 `error_type`；未發生時為 null。 |
 
 路徑採主機平台格式。結果路徑沿用 Python API 規則：相對路徑仍為相對路徑，
-指定 `--allowed-root` 時才解析路徑。`output` 或 `output_dir` 為 null 不代表沒有輸出：
-成功／略過項目會列出實際目的路徑。失敗項目沒有成功輸出，因此只列來源與錯誤，不猜測目的路徑。
+指定 `--allowed-root` 時才解析路徑。成功／略過項目會列出實際目的路徑，
+最上層的 `output` 或 `output_dir` 為 null 時也一樣。失敗項目沒有輸出，只列來源與錯誤。
 
 Byte 大小為非負整數。Vectorize 項目的 `embedded_raster_bytes` 為 null；
 沒有嵌入點陣的總計也為 null。空批次、全部略過或全部失敗的批次，輸入與 SVG byte

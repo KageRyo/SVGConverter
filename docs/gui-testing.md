@@ -5,7 +5,7 @@ GUI coverage is tracked separately from the core package gate.
 also excludes the GUI from coverage and reads the core `coverage.xml`. The
 dedicated **GUI coverage baseline** CI job uses `.coveragerc-gui` to
 include `gui.py`, measure branches, and require 80% combined statement/branch
-coverage. It does not replace or lower the core gate.
+coverage.
 
 Before native event-loop checks were added, the 23 existing GUI tests measured
 about 37% coverage with branches enabled. Those tests mostly exercise helpers and

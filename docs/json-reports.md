@@ -39,10 +39,10 @@ Every report has these fields:
 | `error` | object or null | Operation-level failure with string `error` and `error_type`, or null. |
 
 Paths use the host platform's path syntax. Result paths follow the Python API:
-relative paths remain relative unless `--allowed-root` resolves them. An omitted
-`output` or `output_dir` does not imply missing output: each converted/skipped
-item gives its actual destination. A failed item has no successful output and
-therefore reports its source and error, without guessing a destination.
+relative paths remain relative unless `--allowed-root` resolves them. Each
+converted or skipped item gives its actual destination, even when the top-level
+`output` or `output_dir` is null. A failed item has no output and reports only
+its source and error.
 
 Byte sizes are nonnegative integers. `embedded_raster_bytes` is null for
 vectorized items and for totals with no embedded rasters. Empty, entirely skipped,
