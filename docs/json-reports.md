@@ -68,7 +68,7 @@ human-readable and may change; automation should use the exit status and
 
 `--help` and `--version` retain their usual text output and exit status `0`.
 The CLI currently has no cancellation option; an external interruption such as
-Ctrl+C does not guarantee a completed JSON report.
+If you press Ctrl+C, the JSON report may be incomplete.
 
 This `jq` script reads the report even when part of a batch fails, and keeps
 the converter's exit status:
