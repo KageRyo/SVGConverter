@@ -56,7 +56,7 @@ Byte 大小為非負整數。Vectorize 項目的 `embedded_raster_bytes` 為 nul
   無效組合。診斷會寫入標準錯誤；即使指定 `--json`，標準輸出仍為空。
 
 `--help` 與 `--version` 保留原有文字輸出與結束代碼 `0`。
-CLI 目前沒有取消選項；Ctrl+C 等外部中斷不保證能產生完整 JSON 報告。
+CLI 目前沒有取消選項；如果按 Ctrl+C 或從外部中斷，JSON 報告可能不完整。
 
 以下 shell 腳本使用 `jq`，即使批次部分失敗仍可檢視報告，並保留轉換指令的結束代碼：
 
