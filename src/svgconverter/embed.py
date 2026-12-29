@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from io import BytesIO
 from pathlib import Path
+from typing import BinaryIO
 
 from PIL import ExifTags, Image, ImageOps
 
@@ -28,6 +29,9 @@ _TRANSPOSED_ORIENTATIONS = frozenset({5, 6, 7, 8})
 _PNG_TRANSCODED_FORMATS = frozenset({"TIFF"})
 _PNG_MODES = frozenset({"1", "L", "LA", "I", "I;16", "P", "RGB", "RGBA"})
 _ALPHA_MODES = frozenset({"La", "PA", "RGBa"})
+# Base64 encodes 3 bytes as 4 characters, so chunks whose size is a multiple of
+# 3 can be encoded separately and joined without padding in between.
+_BASE64_CHUNK_BYTES = 3 * 64 * 1024
 
 
 def validate_input(input_path: Path) -> None:
@@ -83,14 +87,24 @@ def _read_image_metadata(input_path: Path) -> tuple[int, int, str]:
         raise ConversionError(f"Cannot read image {input_path}: {error}") from error
 
 
-def _svg_document(*, data_uri: str, width: int, height: int) -> str:
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<svg xmlns="http://www.w3.org/2000/svg" '
-        f'width="{width}" height="{height}" viewBox="0 0 {width} {height}">\n'
-        f'  <image href="{data_uri}" width="{width}" height="{height}"/>\n'
-        "</svg>\n"
-    )
+def _write_svg_document(
+    destination: Path, raster: BinaryIO, *, width: int, height: int, mime_type: str
+) -> int:
+    """Write the SVG in bounded chunks and return the embedded byte count."""
+
+    raster_bytes = 0
+    with destination.open("w", encoding="utf-8") as output:
+        output.write(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" '
+            f'width="{width}" height="{height}" viewBox="0 0 {width} {height}">\n'
+            f'  <image href="data:{mime_type};base64,'
+        )
+        while chunk := raster.read(_BASE64_CHUNK_BYTES):
+            output.write(base64.b64encode(chunk).decode("ascii"))
+            raster_bytes += len(chunk)
+        output.write(f'" width="{width}" height="{height}"/>\n</svg>\n')
+    return raster_bytes
 
 
 def _target_dimensions(
@@ -169,8 +183,8 @@ def _requires_reencoding(
 
 def _embedded_raster(
     source: Path, embed_options: EmbedOptions | None
-) -> tuple[bytes, int, int, str]:
-    """Return source bytes, or re-encoded bytes when requested or required.
+) -> tuple[BinaryIO, int, int, str]:
+    """Open the source, or re-encoded bytes when requested or required.
 
     Formats that browsers cannot display are always re-encoded as PNG.
     """
@@ -178,7 +192,7 @@ def _embedded_raster(
     width, height, mime_type = _read_image_metadata(source)
     must_transcode = mime_type == _MIME_TYPES["TIFF"]
     if not must_transcode and (embed_options is None or not embed_options.is_enabled):
-        return source.read_bytes(), width, height, mime_type
+        return source.open("rb"), width, height, mime_type
     embed_options = embed_options or EmbedOptions()
 
     try:
@@ -199,7 +213,7 @@ def _embedded_raster(
                 image_format, output_format, should_resize, embed_options
             )
             if not should_reencode:
-                return source.read_bytes(), width, height, mime_type
+                return source.open("rb"), width, height, mime_type
 
             if image_format in {"PNG", "WEBP"} and getattr(image, "is_animated", False):
                 raise ConversionError(
@@ -224,12 +238,8 @@ def _embedded_raster(
                 format=output_format,
                 **_image_save_kwargs(image, output_format, embed_options),
             )
-            return (
-                data.getvalue(),
-                image.width,
-                image.height,
-                _MIME_TYPES[output_format],
-            )
+            data.seek(0)
+            return data, image.width, image.height, _MIME_TYPES[output_format]
     except UnsupportedImageError:
         raise
     except Image.DecompressionBombError as error:
@@ -243,9 +253,8 @@ def embed_image(
 ) -> int:
     """Write an SVG containing the source raster as a data URI."""
 
-    image_data, width, height, mime_type = _embedded_raster(source, embed_options)
-    data_uri = f"data:{mime_type};base64,{base64.b64encode(image_data).decode('ascii')}"
-    destination.write_text(
-        _svg_document(data_uri=data_uri, width=width, height=height), encoding="utf-8"
-    )
-    return len(image_data)
+    raster, width, height, mime_type = _embedded_raster(source, embed_options)
+    with raster:
+        return _write_svg_document(
+            destination, raster, width=width, height=height, mime_type=mime_type
+        )

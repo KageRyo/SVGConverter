@@ -152,6 +152,10 @@ for mixed formats. A resized JPEG without an explicit quality uses 95. The CLI
 reports input, embedded-raster, and SVG sizes after each conversion or batch.
 These controls apply to `embed` mode only.
 
+Without these options, JPEG and BMP files are embedded with a small, constant
+amount of memory. PNG and WebP metadata checks, TIFF input, resizing, and
+re-encoding decode or load the image, so their memory use grows with its size.
+
 Animated WebP and APNG retain their original bytes, including frames and timing,
 when no raster changes are needed. Resizing either format, or applying PNG
 compression/optimization to APNG, raises `ConversionError` instead of silently

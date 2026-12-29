@@ -140,6 +140,9 @@ svgconverter illustration.png --png-compress-level 9 --optimize-png
 可安全使用同一組選項。若縮放 JPEG 時未指定 quality，會使用 95。CLI 會在每次轉換或批次摘要中
 顯示輸入、嵌入點陣與 SVG 的大小。這些選項只適用於 `embed` 模式。
 
+未使用這些選項時，JPEG 與 BMP 只需少量且固定的記憶體。PNG 與 WebP 的資訊檢查、TIFF 輸入、縮放及
+重新編碼需要解碼或載入影像，記憶體用量會隨影像大小增加。
+
 動態 WebP 與 APNG 在不需要修改點陣資料時，會保留原始 bytes、影格與時間資訊。
 若要求縮放這兩種格式，或對 APNG 套用 PNG 壓縮／最佳化，會回報 `ConversionError`，
 不會悄悄把動畫丟掉。移除這些選項即可原樣嵌入動畫；如果縮放上限比原圖大，或選項只適用於其他格式，

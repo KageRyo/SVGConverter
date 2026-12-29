@@ -7,6 +7,12 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
 
 ## Unreleased
 
+### Changed
+
+- Embed mode copies the original image into the SVG in small chunks and checks
+  the result without loading it. A 100 MiB BMP now needs about 2 MiB of extra
+  memory instead of 500 MiB, and the SVG output is byte-identical.
+
 ## 1.9.0 - 2026-10-23
 
 ### Added
