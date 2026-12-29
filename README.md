@@ -248,9 +248,9 @@ print(metric.input_bytes, metric.embedded_raster_bytes, metric.svg_bytes)
 
 `convert_file()` returns the output `pathlib.Path`. Directory conversion returns
 a `BatchResult` containing successful output paths and per-file failures, so a
-bad image does not abort the entire batch. `convert_paths()` accepts a mix of
-files and directories; existing batch outputs are recorded as skips unless
-`overwrite=True` is selected. `EmbedOptions` is opt-in; without it, embed mode
+bad image or an unreadable directory does not abort the entire batch.
+`convert_paths()` accepts a mix of files and directories; existing batch outputs
+are recorded as skips unless `overwrite=True` is selected. `EmbedOptions` is opt-in; without it, embed mode
 uses the original raster bytes. `convert_file_with_metrics()` and
 `BatchResult.metrics` report source, embedded-raster, and SVG byte sizes.
 Use `progress_callback` for each processed item; return `True` from

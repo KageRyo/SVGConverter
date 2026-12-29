@@ -224,7 +224,7 @@ print(metric.input_bytes, metric.embedded_raster_bytes, metric.svg_bytes)
 ```
 
 `convert_file()` 會回傳輸出 `pathlib.Path`。資料夾轉換則回傳 `BatchResult`，其中包含成功檔案與
-逐檔錯誤，單一壞檔不會使整批工作中斷。`convert_paths()` 可接收檔案與資料夾的混合輸入；
+逐檔錯誤，單一壞檔或無法讀取的資料夾不會使整批工作中斷。`convert_paths()` 可接收檔案與資料夾的混合輸入；
 批次既有輸出預設列為略過，指定 `overwrite=True` 才會覆寫。`EmbedOptions` 預設不啟用；未設定時
 embed 模式會使用原始點陣 bytes。`convert_file_with_metrics()` 與 `BatchResult.metrics` 會回報來源、
 嵌入點陣與 SVG 的 byte 大小。

@@ -7,6 +7,12 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
 
 ## Unreleased
 
+### Fixed
+
+- Batch conversion reports directories and files that cannot be read as per-file
+  failures and converts the remaining images. Recursive scans no longer skip
+  unreadable subfolders silently, and the CLI no longer exits with a traceback.
+
 ## 1.9.0 - 2026-10-23
 
 ### Added
