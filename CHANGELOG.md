@@ -7,6 +7,12 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
 
 ## Unreleased
 
+### Fixed
+
+- Conversions no longer replace the input image when the output is the same file
+  under another path spelling, a symlink, or a hard link. They fail with
+  `InputPathError`, also when a batch output would replace another input.
+
 ## 1.9.0 - 2026-10-23
 
 ### Added
