@@ -33,9 +33,34 @@ PyPI API token.
    ```
 
 5. Monitor the `Release to PyPI` workflow. It checks the tag/version match,
-   builds and validates distributions, publishes through Trusted Publishing,
-   builds and smoke-tests a self-contained Windows GUI executable, and then
-   creates the GitHub Release with all generated artifacts.
+   builds and validates distributions, builds and smoke-tests a self-contained
+   Windows GUI executable, and then asks for approval of the `pypi` environment.
+   After approval it publishes through Trusted Publishing and creates the GitHub
+   Release with all generated artifacts. If a job fails, see
+   [Recovering from a failed release](#recovering-from-a-failed-release).
+
+## Recovering from a failed release
+
+Each job runs only after the jobs before it succeed, so the failed job shows what
+is already public. On the workflow run page, use **Re-run failed jobs**: it keeps
+the distributions and the executable that already passed. Do not use **Re-run all
+jobs** after the PyPI upload, because PyPI does not accept a file name twice.
+
+- **Build or Windows executable failed:** nothing is public. For a temporary
+  runner or network error, re-run the failed jobs. If the code or workflow needs
+  a fix, merge it, delete the tag locally and on GitHub, and tag the new commit
+  with the same version.
+- **PyPI upload failed:** check the
+  [release files on PyPI](https://pypi.org/project/svgconverter/#files). If none
+  were uploaded, fix the cause, such as the Trusted Publisher settings, and re-run
+  the failed jobs. If only one of the two files is there, a re-run is rejected:
+  yank the version on PyPI and release a new patch version.
+- **GitHub Release failed:** the package is already on PyPI, so keep the tag and
+  version. Delete a leftover draft release for the tag if there is one, then
+  re-run the failed jobs. If the artifacts have expired, download the
+  distributions from PyPI and create the release with `gh release create`.
+
+## Release artifacts
 
 The release assets include a versioned `SVGConverter-vX.Y.Z-windows-x86_64.exe`
 that does not require a local Python installation. The workflow explicitly
