@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -16,6 +17,7 @@ from svgconverter.preview import (
     PreviewDependencyError,
     PreviewError,
     PreviewResult,
+    PreviewTimeoutError,
 )
 
 
@@ -116,6 +118,110 @@ def test_cancelling_running_preview_terminates_child_before_directory_cleanup(
     assert child_pid[0] != os.getpid()
     assert not directories[0].exists()
     assert all(child.pid != child_pid[0] for child in multiprocessing.active_children())
+
+
+def test_timeout_terminates_running_child_before_directory_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = process_module()
+    directories = record_directories(monkeypatch, module)
+    monkeypatch.setattr(module, "_preview_worker", blocked_worker)
+    child_pid: list[int] = []
+
+    def clock() -> float:
+        # The limit passes as soon as the child is known to be running.
+        if directories and (directories[0] / "started").exists():
+            child_pid.append(
+                int((directories[0] / "started").read_text(encoding="ascii"))
+            )
+            return 60.0
+        return 0.0
+
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=clock))
+
+    with pytest.raises(PreviewTimeoutError, match="60 seconds"):
+        module.create_preview(tmp_path / "source.png", timeout=60)
+
+    assert child_pid
+    assert not directories[0].exists()
+    assert all(child.pid != child_pid[0] for child in multiprocessing.active_children())
+
+
+class SlowReceiver:
+    """Deliver a result at a given time on a clock that polling advances."""
+
+    def __init__(self, ready_at: float | None, result: object = None) -> None:
+        self.now = 0.0
+        self.ready_at = ready_at
+        self.result = result
+
+    def poll(self, wait: float = 0.0) -> bool:
+        self.now += wait
+        return self.ready_at is not None and self.now >= self.ready_at
+
+    def recv(self) -> object:
+        return self.result
+
+
+@pytest.mark.parametrize(
+    ("ready_at", "timeout", "expected"),
+    [
+        (0.5, None, "result"),
+        (0.5, 10, "result"),
+        (0.5, 0.5, "result"),
+        (0.5, 0.3, "timeout"),
+        (None, 0.3, "timeout"),
+    ],
+)
+def test_timeout_boundary_prefers_a_result_that_is_ready(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ready_at: float | None,
+    timeout: float | None,
+    expected: str,
+) -> None:
+    from unittest.mock import Mock
+
+    module = process_module()
+    result = PreviewResult(
+        tmp_path / "source.png", "embed", b"", b"", (1, 1), (1, 1), 1, 1, 1, False
+    )
+    receiver = SlowReceiver(ready_at, result)
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: receiver.now))
+    process = Mock()
+    process.is_alive.return_value = True
+
+    if expected == "result":
+        assert module._receive_result(receiver, process, None, timeout) == result
+    else:
+        with pytest.raises(PreviewTimeoutError):
+            module._receive_result(receiver, process, None, timeout)
+        assert receiver.now == pytest.approx(timeout, abs=0.051)
+
+
+def test_cancellation_wins_over_an_expired_timeout() -> None:
+    from unittest.mock import Mock
+
+    module = process_module()
+
+    with pytest.raises(PreviewCancelled):
+        module._receive_result(SlowReceiver(None), Mock(), lambda: True, 0.001)
+
+
+@pytest.mark.parametrize("timeout", [0, -1, float("nan")])
+def test_invalid_timeout_does_not_start_a_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, timeout: float
+) -> None:
+    from unittest.mock import Mock
+
+    module = process_module()
+    context = Mock()
+    monkeypatch.setattr(module.multiprocessing, "get_context", context)
+
+    with pytest.raises(ValueError, match="greater than 0"):
+        module.create_preview(tmp_path / "source.png", timeout=timeout)
+
+    context.assert_not_called()
 
 
 def test_abrupt_worker_exit_reports_failure_and_cleans_private_output(

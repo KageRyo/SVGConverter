@@ -101,6 +101,8 @@ def test_bundled_translations_have_all_supported_locales() -> None:
                 "preview_error",
                 "preview_missing_renderer",
                 "preview_missing_vectorize",
+                "preview_timeout",
+                "preview_timed_out",
                 "preview_source",
                 "preview_output",
                 "preview_dimensions",

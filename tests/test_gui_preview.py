@@ -39,6 +39,7 @@ def make_app() -> SVGConverterApp:
     app.translations = load_translations()
     app.status_var = Value("")
     app.progress = Mock()
+    app.preview_timeout_var = Value("")
     app._set_running = Mock()
     app._build_conversion_options = Mock(
         return_value=GuiConversionOptions(
@@ -117,6 +118,7 @@ def test_preview_worker_passes_snapshot_and_only_queues_result(
         embed_options=options.embed_options,
         vectorize_options=None,
         should_cancel=app._cancel_event.is_set,
+        timeout=None,
     )
     assert app._events.get_nowait() == ("preview_done", result)
     app.root.assert_not_called()
@@ -171,7 +173,9 @@ def test_closed_gui_does_not_consume_or_display_worker_events() -> None:
     app.root.after.assert_not_called()
 
 
-@pytest.mark.parametrize("failure", ["renderer", "backend", "cancelled", "unexpected"])
+@pytest.mark.parametrize(
+    "failure", ["renderer", "backend", "cancelled", "timeout", "unexpected"]
+)
 def test_preview_worker_errors_are_localized_and_restore_controls(
     monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
@@ -180,6 +184,7 @@ def test_preview_worker_errors_are_localized_and_restore_controls(
         PreviewCancelled,
         PreviewDependencyError,
         PreviewError,
+        PreviewTimeoutError,
     )
 
     app = make_app()
@@ -195,6 +200,9 @@ def test_preview_worker_errors_are_localized_and_restore_controls(
     elif failure == "cancelled":
         error = PreviewCancelled("cancelled")
         key = "preview_cancelled"
+    elif failure == "timeout":
+        error = PreviewTimeoutError("too slow")
+        key = "preview_timed_out"
     else:
         error = PreviewError("cannot render")
         key = "preview_error"
@@ -212,6 +220,40 @@ def test_preview_worker_errors_are_localized_and_restore_controls(
         dialog.assert_not_called()
     else:
         dialog.assert_called_once()
+
+
+def test_preview_time_limit_field_reaches_the_preview_process(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = make_app()
+    app.preview_timeout_var.set(" 90 ")
+    thread = Mock()
+    monkeypatch.setattr(gui_module, "Thread", thread)
+    preview = Mock()
+    monkeypatch.setattr(gui_module, "create_preview", preview)
+
+    app.preview_selected()
+    app._run_preview(*thread.call_args.kwargs["args"])
+
+    assert preview.call_args.kwargs["timeout"] == 90
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "soon"])
+def test_invalid_preview_time_limit_does_not_start_worker(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    app = make_app()
+    app.preview_timeout_var.set(value)
+    thread = Mock()
+    monkeypatch.setattr(gui_module, "Thread", thread)
+    dialog = Mock()
+    monkeypatch.setattr(gui_module.messagebox, "showerror", dialog)
+
+    app.preview_selected()
+
+    thread.assert_not_called()
+    dialog.assert_called_once()
+    assert app.status_var.get() == app._text["invalid_options"]
 
 
 def test_invalid_preview_options_do_not_start_worker(

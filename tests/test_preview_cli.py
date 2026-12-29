@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 from PIL import Image
 
-from svgconverter.preview import PreviewResult
+from svgconverter.preview import PreviewResult, PreviewTimeoutError
 
 
 def fake_result(source: Path) -> PreviewResult:
@@ -36,7 +36,27 @@ def test_preview_command_exports_png_without_creating_svg(
     assert output.read_bytes() == result.rendered_png
     assert source.read_bytes() == b"source untouched"
     assert not source.with_suffix(".svg").exists()
-    create.assert_called_once_with(source, mode="embed")
+    create.assert_called_once_with(source, mode="embed", timeout=None)
+
+
+def test_preview_command_reports_a_timeout_without_an_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    module = importlib.import_module("svgconverter.preview_cli")
+    source = tmp_path / "source.png"
+    source.write_bytes(b"source untouched")
+    create = Mock(side_effect=PreviewTimeoutError("time limit of 2.5 seconds"))
+    monkeypatch.setattr(module, "create_preview", create)
+
+    with pytest.raises(SystemExit) as status:
+        module.main(
+            [str(source), "--output", str(tmp_path / "out.png"), "--timeout", "2.5"]
+        )
+
+    assert status.value.code == 1
+    assert "time limit of 2.5 seconds" in capsys.readouterr().err
+    create.assert_called_once_with(source, mode="embed", timeout=2.5)
+    assert list(tmp_path.iterdir()) == [source]
 
 
 @pytest.mark.parametrize("destination", ["source", "existing", "svg"])

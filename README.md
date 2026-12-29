@@ -355,6 +355,8 @@ Preview writes to a private temporary directory, removes it before showing the
 comparison, and never uses your final output path or overwrite setting. Cancel
 terminates the preview process; closing the application waits for the child to
 exit and for temporary files to be removed.
+To stop slow previews automatically, enter a **Preview time limit (seconds)** in
+the advanced settings. An empty field means no limit.
 Missing renderer or VTracer dependencies produce installation instructions.
 Windows standalone builds include the preview renderer.
 
@@ -376,7 +378,9 @@ SVGConverter.exe --preview logo.png --output preview.png --mode vectorize
 
 The preview export requires a new `.png` destination, preserves existing files,
 and never saves or replaces the source's final SVG. It uses the selected mode's
-default conversion settings. Omit `--mode vectorize` for Embed.
+default conversion settings. Omit `--mode vectorize` for Embed. Add
+`--timeout 60` to stop after 60 seconds with exit code 1; there is no limit by
+default.
 Wrappers that supply untrusted paths can add `--allowed-root ./workspace` to
 confine both the source and exported PNG, including resolved symlinks, before
 preview work or output creation. Omit it for normal caller-selected local paths.
