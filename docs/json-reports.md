@@ -33,7 +33,7 @@ Every report has these fields:
 | `totals` | object | Integer `converted`, `skipped`, and `failed` counts matching the arrays. |
 | `converted` | array of objects | Successful items with `input_path`, `output_path`, `input_bytes`, `svg_bytes`, and `embedded_raster_bytes`. |
 | `skipped` | array of objects | Unmodified items with `input_path`, `output_path`, and a string `reason`. |
-| `failed` | array of objects | Per-file failures with `input_path`, string `error`, and string `error_type`. |
+| `failed` | array of objects | Failures for one file or unreadable directory, with `input_path`, string `error`, and string `error_type`. |
 | `cancelled` | boolean | Whether the conversion API returned a cancelled result. |
 | `sizes` | object | Summed `input_bytes`, `svg_bytes`, and `embedded_raster_bytes` for successful conversions only. |
 | `error` | object or null | Operation-level failure with string `error` and `error_type`, or null. |
@@ -51,6 +51,9 @@ and the appropriate counts. Unsupported extensions discovered in a directory
 are ignored, as in normal batch conversion, and are not counted as skips.
 
 A corrupt single file appears in `failed`, just like a corrupt batch item.
+A directory that cannot be read, including a subdirectory found with
+`--recursive`, appears in `failed` with `error_type` `InputPathError`; the other
+images are still converted, and the exit status is `1`.
 Failures that prevent planning a batch, such as a missing input directory or an
 invalid output directory, appear in `error`; item arrays and totals remain empty
 and zero because no files were processed. Error messages and skip reasons are

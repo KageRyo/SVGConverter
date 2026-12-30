@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -354,7 +355,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(str(error))
     single_file = (
         len(arguments.inputs) == 1
-        and arguments.inputs[0].is_file()
+        and os.path.isfile(arguments.inputs[0])
         and arguments.output_dir is None
     )
     try:
@@ -374,7 +375,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if arguments.output is not None:
             parser.error("--output can only be used with a single input file")
 
-        if len(arguments.inputs) == 1 and not arguments.inputs[0].is_file():
+        if len(arguments.inputs) == 1 and not os.path.isfile(arguments.inputs[0]):
             result = convert_directory(
                 arguments.inputs[0],
                 arguments.output_dir,
