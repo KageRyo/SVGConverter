@@ -169,6 +169,26 @@ def _colliding_destinations(
     return sources_by_destination, colliding_destinations
 
 
+def _file_id(path: Path) -> tuple[int, int] | None:
+    try:
+        status = path.stat()
+    except OSError:
+        return None
+    return status.st_dev, status.st_ino
+
+
+def _input_destinations(candidates: Iterable[Candidate]) -> set[Path]:
+    """Return destinations that are the same file as any input in the batch."""
+
+    candidates = tuple(candidates)
+    input_ids = {_file_id(source) for source, _ in candidates} - {None}
+    return {
+        destination
+        for _, destination in candidates
+        if _file_id(destination) in input_ids
+    }
+
+
 def _collision_failure(
     source: Path,
     destination: Path,
@@ -191,6 +211,7 @@ def _process_candidate(
     destination: Path,
     *,
     colliding_destinations: set[Path],
+    input_destinations: set[Path],
     sources_by_destination: dict[Path, list[Path]],
     convert_file: FileConverter,
     overwrite: bool,
@@ -223,6 +244,17 @@ def _process_candidate(
                 reason="output already exists",
             ),
             None,
+        )
+    if destination in input_destinations:
+        return (
+            None,
+            None,
+            ConversionFailure(
+                input_path=source,
+                error=InputPathError(
+                    f"Output path is the same file as an input image: {destination}"
+                ),
+            ),
         )
     try:
         metric = convert_file(
@@ -282,6 +314,7 @@ def convert_candidates(
     sources_by_destination, colliding_destinations = _colliding_destinations(
         unique_candidates
     )
+    input_destinations = _input_destinations(unique_candidates)
 
     converted: list[Path] = []
     skipped: list[ConversionSkip] = []
@@ -297,6 +330,7 @@ def convert_candidates(
             source,
             destination,
             colliding_destinations=colliding_destinations,
+            input_destinations=input_destinations,
             sources_by_destination=sources_by_destination,
             convert_file=convert_file,
             overwrite=overwrite,
