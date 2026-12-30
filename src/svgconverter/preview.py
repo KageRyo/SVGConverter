@@ -26,6 +26,10 @@ class PreviewDependencyError(PreviewError):
     """The optional SVG renderer is unavailable."""
 
 
+class PreviewTimeoutError(PreviewError):
+    """A preview process was stopped because it reached its time limit."""
+
+
 class PreviewCancelled(PreviewError):
     """A preview was cancelled at a safe stage boundary."""
 

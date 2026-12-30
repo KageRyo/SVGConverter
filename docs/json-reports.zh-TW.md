@@ -29,7 +29,7 @@ svgconverter ./images --output-dir ./svg-output --recursive --json
 | `totals` | 物件 | 整數 `converted`、`skipped`、`failed`，與各陣列長度一致。 |
 | `converted` | 物件陣列 | 成功項目，含 `input_path`、`output_path`、`input_bytes`、`svg_bytes`、`embedded_raster_bytes`。 |
 | `skipped` | 物件陣列 | 未修改項目，含 `input_path`、`output_path` 與字串 `reason`。 |
-| `failed` | 物件陣列 | 逐檔失敗，含 `input_path`、字串 `error` 與字串 `error_type`。 |
+| `failed` | 物件陣列 | 單一檔案或無法讀取的資料夾，含 `input_path`、字串 `error` 與字串 `error_type`。 |
 | `cancelled` | 布林 | 轉換 API 是否回傳已取消的結果。 |
 | `sizes` | 物件 | 僅加總成功項目的 `input_bytes`、`svg_bytes`、`embedded_raster_bytes`。 |
 | `error` | 物件或 null | 整體操作失敗，含字串 `error` 與 `error_type`；未發生時為 null。 |
@@ -43,8 +43,10 @@ Byte 大小為非負整數。Vectorize 項目的 `embedded_raster_bytes` 為 nul
 總計為零，成功陣列為空，並回報對應計數。資料夾內不支援的副檔名跟一般批次轉換一樣直接忽略，
 不計入略過數量。
 
-單一壞檔與批次壞檔一樣列入 `failed`。找不到輸入資料夾、輸出資料夾無效等使整批
-無法開始規劃的問題列於 `error`；因未處理任何檔案，逐檔陣列保持空白、計數為零。
+單一壞檔與批次壞檔一樣列入 `failed`。無法讀取的資料夾（包含 `--recursive` 掃描到的子資料夾）
+也列入 `failed`，`error_type` 為 `InputPathError`；其餘影像仍會轉換，結束代碼為 `1`。
+找不到輸入資料夾、輸出資料夾無效等使整批無法開始規劃的問題列於 `error`；
+因未處理任何檔案，逐檔陣列保持空白、計數為零。
 錯誤訊息與略過原因是供人閱讀的文字，日後可能調整；自動化應依結束代碼與
 `error_type` 分類判斷，不應比對訊息文字。
 

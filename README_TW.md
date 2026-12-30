@@ -106,7 +106,8 @@ svgconverter image.png photo.jpg --output-dir ./svg-output
 ```
 
 批次轉換時，除非指定 `--overwrite`，既有 SVG 輸出檔會列為略過；最後摘要會列出
-轉換成功、略過與失敗數量。目前支援 PNG、JPG、JPEG、WebP、BMP、TIF、TIFF（含大寫副檔名）。
+轉換成功、略過與失敗數量。`--overwrite` 不會覆寫輸入影像：輸出路徑若與輸入是同一個檔案
+（包含透過 symlink 或 hard link 指向同一檔案），會回報錯誤。目前支援 PNG、JPG、JPEG、WebP、BMP、TIF、TIFF（含大寫副檔名）。
 使用 `svgconverter --help` 可查看完整選項。`vectorize` 模式需要安裝選用的
 `vectorize` extra。
 
@@ -227,7 +228,7 @@ print(metric.input_bytes, metric.embedded_raster_bytes, metric.svg_bytes)
 ```
 
 `convert_file()` 會回傳輸出 `pathlib.Path`。資料夾轉換則回傳 `BatchResult`，其中包含成功檔案與
-逐檔錯誤，單一壞檔不會使整批工作中斷。`convert_paths()` 可接收檔案與資料夾的混合輸入；
+逐檔錯誤，單一壞檔或無法讀取的資料夾不會使整批工作中斷。`convert_paths()` 可接收檔案與資料夾的混合輸入；
 批次既有輸出預設列為略過，指定 `overwrite=True` 才會覆寫。`EmbedOptions` 預設不啟用；未設定時
 embed 模式會使用原始點陣 bytes。`convert_file_with_metrics()` 與 `BatchResult.metrics` 會回報來源、
 嵌入點陣與 SVG 的 byte 大小。
@@ -308,6 +309,7 @@ python -m pip install "svgconverter[preview,vectorize]"
 
 預覽只寫入私有暫存資料夾，顯示比較前就會清除，不使用最終輸出路徑或覆寫設定。
 取消會終止預覽子程序；關閉應用程式會等待子程序結束並清除暫存檔案。
+若要自動停止過久的預覽，可在進階設定填入「預覽時間上限（秒）」；留空表示不限時間。
 缺少 renderer 或 VTracer 時會顯示安裝指令。Windows 獨立版會包含預覽 renderer。
 
 動態影像只顯示第一個影格，不播放動畫；實際轉換規則不變。
@@ -326,6 +328,7 @@ SVGConverter.exe --preview logo.png --output preview.png --mode vectorize
 
 預覽匯出的 `.png` 必須是新檔案，不會覆蓋既有檔案，也不會寫入或取代正式輸出的 SVG。
 此指令使用所選模式的預設轉換設定；省略 `--mode vectorize` 即為 Embed。
+加上 `--timeout 60` 會在 60 秒後停止並回傳結束代碼 1；預設不限時間。
 若 wrapper 會傳入不受信任的路徑，可加上 `--allowed-root ./workspace`，在預覽或建立輸出前
 限制來源與匯出 PNG 的位置，也會檢查解析後的 symlink。一般本機選取路徑可維持不指定。
 

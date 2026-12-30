@@ -59,6 +59,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         help="Restrict source and PNG output paths when called by an untrusted wrapper",
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        metavar="SECONDS",
+        help="Stop the preview process after this many seconds; default: no limit",
+    )
     arguments = parser.parse_args(argv)
     if arguments.output.suffix.lower() != ".png":
         parser.error("--output must name a PNG file ending in .png")
@@ -72,7 +78,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("Preview output must differ from the source image")
         if destination.exists():
             parser.exit(1, f"error: Output already exists: {destination}\n")
-        result = create_preview(source, mode=arguments.mode)
+        result = create_preview(source, mode=arguments.mode, timeout=arguments.timeout)
         _publish_png(destination, result.rendered_png, allowed_root=path_root)
     except (SVGConverterError, OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"error: {error}\n")

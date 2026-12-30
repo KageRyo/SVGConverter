@@ -113,6 +113,8 @@ svgconverter image.png photo.jpg --output-dir ./svg-output
 
 For batch conversion, existing output SVGs are skipped unless `--overwrite` is
 supplied; the final summary reports converted, skipped, and failed items.
+`--overwrite` never replaces an input image: an output path that is the same file
+as an input, including through a symlink or hard link, is reported as an error.
 Supported inputs are PNG, JPG, JPEG, WebP, BMP, TIF, and TIFF (including
 upper-case extensions). Run `svgconverter --help` for all options. Vectorize
 mode requires the optional `vectorize` extra.
@@ -252,9 +254,9 @@ print(metric.input_bytes, metric.embedded_raster_bytes, metric.svg_bytes)
 
 `convert_file()` returns the output `pathlib.Path`. Directory conversion returns
 a `BatchResult` containing successful output paths and per-file failures, so a
-bad image does not abort the entire batch. `convert_paths()` accepts a mix of
-files and directories; existing batch outputs are recorded as skips unless
-`overwrite=True` is selected. `EmbedOptions` is opt-in; without it, embed mode
+bad image or an unreadable directory does not abort the entire batch.
+`convert_paths()` accepts a mix of files and directories; existing batch outputs
+are recorded as skips unless `overwrite=True` is selected. `EmbedOptions` is opt-in; without it, embed mode
 uses the original raster bytes. `convert_file_with_metrics()` and
 `BatchResult.metrics` report source, embedded-raster, and SVG byte sizes.
 Use `progress_callback` for each processed item; return `True` from
@@ -359,6 +361,8 @@ Preview writes to a private temporary directory, removes it before showing the
 comparison, and never uses your final output path or overwrite setting. Cancel
 terminates the preview process; closing the application waits for the child to
 exit and for temporary files to be removed.
+To stop slow previews automatically, enter a **Preview time limit (seconds)** in
+the advanced settings. An empty field means no limit.
 Missing renderer or VTracer dependencies produce installation instructions.
 Windows standalone builds include the preview renderer.
 
@@ -380,7 +384,9 @@ SVGConverter.exe --preview logo.png --output preview.png --mode vectorize
 
 The preview export requires a new `.png` destination, preserves existing files,
 and never saves or replaces the source's final SVG. It uses the selected mode's
-default conversion settings. Omit `--mode vectorize` for Embed.
+default conversion settings. Omit `--mode vectorize` for Embed. Add
+`--timeout 60` to stop after 60 seconds with exit code 1; there is no limit by
+default.
 Wrappers that supply untrusted paths can add `--allowed-root ./workspace` to
 confine both the source and exported PNG, including resolved symlinks, before
 preview work or output creation. Omit it for normal caller-selected local paths.
