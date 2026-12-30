@@ -326,7 +326,8 @@ def convert_file_with_metrics(
 
     ``output_path`` defaults to the input filename with an ``.svg`` suffix.
     Parent directories for an explicit output path are created automatically.
-    Existing outputs are preserved unless ``overwrite=True`` is provided.
+    Existing outputs are preserved unless ``overwrite=True`` is provided. An
+    output that is the same file as the input raises ``InputPathError``.
 
     ``mode="embed"`` stores the original raster bytes in an SVG ``<image>``
     element unless enabled ``embed_options`` request preprocessing. TIFF inputs
@@ -350,6 +351,12 @@ def convert_file_with_metrics(
         else source.with_suffix(".svg")
     )
 
+    # Publishing replaces the destination, so it must never be the source itself
+    # under another spelling, a symlink, or a hard link.
+    if destination.exists() and destination.samefile(source):
+        raise InputPathError(
+            f"Output path is the same file as the input image: {destination}"
+        )
     if destination.exists() and not overwrite:
         raise OutputExistsError(
             f"Output already exists: {destination}. Pass overwrite=True to replace it."
