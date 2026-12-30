@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import multiprocessing
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from multiprocessing.connection import Connection
@@ -17,6 +18,7 @@ from .preview import (
     PreviewDependencyError,
     PreviewError,
     PreviewResult,
+    PreviewTimeoutError,
     _check_cancelled,
     _create_preview_in_directory,
 )
@@ -84,7 +86,9 @@ def _receive_result(
     receiver: Connection,
     process: BaseProcess,
     should_cancel: Callable[[], bool] | None,
+    timeout: float | None,
 ) -> PreviewResult:
+    started = time.monotonic()
     while True:
         _check_cancelled(should_cancel)
         if receiver.poll(0.05):
@@ -102,6 +106,10 @@ def _receive_result(
             raise PreviewError(
                 "Preview worker exited without a result "
                 f"(exit code {process.exitcode})."
+            )
+        if timeout is not None and time.monotonic() - started >= timeout:
+            raise PreviewTimeoutError(
+                f"Preview did not finish within the time limit of {timeout:g} seconds."
             )
 
 
@@ -127,14 +135,21 @@ def create_preview(
     vectorize_options: VectorizeOptions | None = None,
     should_cancel: Callable[[], bool] | None = None,
     thumbnail_size: tuple[int, int] = (360, 360),
+    timeout: float | None = None,
 ) -> PreviewResult:
     """Spawn a preview process and cancel it without waiting for native work.
 
     The supervising caller owns the private directory. On success, cancellation,
-    startup failure, or child failure, it reaps the child before removing files.
-    No Tk object, cancellation callback, or final output path enters the child.
+    timeout, startup failure, or child failure, it reaps the child before removing
+    files. No Tk object, cancellation callback, or final output path enters the
+    child.
+
+    ``timeout`` limits the seconds spent waiting for the child, including its
+    startup, and raises ``PreviewTimeoutError``. The default waits without limit.
     """
 
+    if timeout is not None and not timeout > 0:
+        raise ValueError("Preview timeout must be greater than 0.")
     _check_cancelled(should_cancel)
     request = _PreviewRequest(
         Path(input_path), mode, embed_options, vectorize_options, thumbnail_size
@@ -151,8 +166,10 @@ def create_preview(
             except (OSError, RuntimeError) as error:
                 raise PreviewError(f"Cannot start preview worker: {error}") from error
             sender.close()
-            return _receive_result(receiver, process, should_cancel)
+            return _receive_result(receiver, process, should_cancel, timeout)
         finally:
             sender.close()
-            receiver.close()
+            # Keep the pipe open until the child has stopped, so that a child which
+            # finishes just after a timeout or cancellation can still write to it.
             _stop_process(process)
+            receiver.close()

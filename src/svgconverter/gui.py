@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import tkinter as tk
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import BytesIO
 from pathlib import Path
 from queue import Empty, Queue
@@ -41,6 +41,7 @@ from .preview import (
     PreviewCancelled,
     PreviewDependencyError,
     PreviewResult,
+    PreviewTimeoutError,
 )
 from .preview_process import create_preview
 
@@ -74,6 +75,7 @@ class GuiConversionOptions:
     recursive: bool
     embed_options: EmbedOptions | None
     vectorize_options: VectorizeOptions | None
+    preview_timeout: int | None = None
 
 
 def _optional_int(value: str | int | None, label: str) -> int | None:
@@ -109,6 +111,15 @@ def build_embed_options(
         optimize_png=optimize_png,
     )
     return options if options.is_enabled else None
+
+
+def build_preview_timeout(value: str | int | None) -> int | None:
+    """Parse the preview time limit; an empty value means no limit."""
+
+    timeout = _optional_int(value, "Preview time limit")
+    if timeout is not None and timeout <= 0:
+        raise ValueError("Preview time limit must be greater than 0.")
+    return timeout
 
 
 def _choice(value: str, choices: tuple[str, ...], label: str) -> str:
@@ -259,6 +270,7 @@ class SVGConverterApp:
         self.advanced_expanded = tk.BooleanVar(value=False)
         self.overwrite_var = tk.BooleanVar(value=False)
         self.recursive_var = tk.BooleanVar(value=False)
+        self.preview_timeout_var = tk.StringVar()
 
         self.max_width_var = tk.StringVar()
         self.max_height_var = tk.StringVar()
@@ -400,6 +412,11 @@ class SVGConverterApp:
         )
         self.recursive_checkbutton.grid(
             row=0, column=1, padx=(8, 10), pady=8, sticky=tk.W
+        )
+        self.preview_timeout_label, self.preview_timeout_entry = (
+            self._add_entry_control(
+                self.general_options_frame, 1, self.preview_timeout_var
+            )
         )
 
         self.mode_options_frame = ttk.Frame(self.advanced_frame)
@@ -556,6 +573,7 @@ class SVGConverterApp:
             self.output_dir_button,
             self.overwrite_checkbutton,
             self.recursive_checkbutton,
+            self.preview_timeout_entry,
         ]
         self._settings_widgets = [
             *self._always_enabled_settings,
@@ -626,6 +644,7 @@ class SVGConverterApp:
         self.general_options_frame.config(text=text["general_options"])
         self.overwrite_checkbutton.config(text=text["overwrite"])
         self.recursive_checkbutton.config(text=text["recursive"])
+        self.preview_timeout_label.config(text=text["preview_timeout"])
         self.embed_options_frame.config(text=text["embed_options"])
         self.max_width_label.config(text=text["max_width"])
         self.max_height_label.config(text=text["max_height"])
@@ -962,7 +981,10 @@ class SVGConverterApp:
             self.status_var.set(self._text["preview_select_one"])
             return
         try:
-            options = self._build_conversion_options()
+            options = replace(
+                self._build_conversion_options(),
+                preview_timeout=build_preview_timeout(self.preview_timeout_var.get()),
+            )
         except ValueError as error:
             self.status_var.set(self._text["invalid_options"])
             messagebox.showerror(
@@ -991,6 +1013,7 @@ class SVGConverterApp:
                 embed_options=options.embed_options,
                 vectorize_options=options.vectorize_options,
                 should_cancel=self._cancel_event.is_set,
+                timeout=options.preview_timeout,
             )
         except PreviewCancelled as error:
             self._events.put(("preview_cancelled", error))
@@ -1018,6 +1041,8 @@ class SVGConverterApp:
             return
         if isinstance(error, PreviewDependencyError):
             message = self._text["preview_missing_renderer"]
+        elif isinstance(error, PreviewTimeoutError):
+            message = self._text["preview_timed_out"]
         elif isinstance(error, Exception) and isinstance(
             error.__cause__, VectorizationDependencyError
         ):

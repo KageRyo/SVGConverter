@@ -306,6 +306,7 @@ python -m pip install "svgconverter[preview,vectorize]"
 
 預覽只寫入私有暫存資料夾，顯示比較前就會清除，不使用最終輸出路徑或覆寫設定。
 取消會終止預覽子程序；關閉應用程式會等待子程序結束並清除暫存檔案。
+若要自動停止過久的預覽，可在進階設定填入「預覽時間上限（秒）」；留空表示不限時間。
 缺少 renderer 或 VTracer 時會顯示安裝指令。Windows 獨立版會包含預覽 renderer。
 
 動態影像只顯示第一個影格，不播放動畫；實際轉換規則不變。
@@ -324,6 +325,7 @@ SVGConverter.exe --preview logo.png --output preview.png --mode vectorize
 
 預覽匯出的 `.png` 必須是新檔案，不會覆蓋既有檔案，也不會寫入或取代正式輸出的 SVG。
 此指令使用所選模式的預設轉換設定；省略 `--mode vectorize` 即為 Embed。
+加上 `--timeout 60` 會在 60 秒後停止並回傳結束代碼 1；預設不限時間。
 若 wrapper 會傳入不受信任的路徑，可加上 `--allowed-root ./workspace`，在預覽或建立輸出前
 限制來源與匯出 PNG 的位置，也會檢查解析後的 symlink。一般本機選取路徑可維持不指定。
 

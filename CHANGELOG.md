@@ -7,6 +7,12 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
 
 ## Unreleased
 
+### Added
+
+- Optional time limit for previews: `timeout` in
+  `svgconverter.preview_process.create_preview()`, `--timeout` in the preview
+  command, and a field in the GUI's advanced settings. The default is no limit.
+
 ### Fixed
 
 - Batch conversion reports directories and files that cannot be read as per-file
