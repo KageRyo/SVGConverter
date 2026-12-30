@@ -7,6 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
 
 ## Unreleased
 
+## 1.10.0 - 2026-12-30
+
 ### Added
 
 - Optional time limit for previews: `timeout` in
@@ -21,6 +23,8 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
 
 ### Fixed
 
+- A damaged PNG no longer stops the rest of a batch. It is reported as a failure of
+  that file.
 - Batch conversion reports directories and files that cannot be read as per-file
   failures and converts the remaining images. Recursive scans no longer skip
   unreadable subfolders silently, and the CLI no longer exits with a traceback.
