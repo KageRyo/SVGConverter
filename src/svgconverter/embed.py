@@ -79,7 +79,7 @@ def _read_image_metadata(input_path: Path) -> tuple[int, int, str]:
         raise
     except Image.DecompressionBombError as error:
         raise _oversized_image_error(input_path, error) from error
-    except OSError as error:
+    except (OSError, SyntaxError) as error:
         raise ConversionError(f"Cannot read image {input_path}: {error}") from error
 
 

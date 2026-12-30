@@ -106,7 +106,8 @@ svgconverter image.png photo.jpg --output-dir ./svg-output
 ```
 
 批次轉換時，除非指定 `--overwrite`，既有 SVG 輸出檔會列為略過；最後摘要會列出
-轉換成功、略過與失敗數量。目前支援 PNG、JPG、JPEG、WebP、BMP、TIF、TIFF（含大寫副檔名）。
+轉換成功、略過與失敗數量。`--overwrite` 不會覆寫輸入影像：輸出路徑若與輸入是同一個檔案
+（包含透過 symlink 或 hard link 指向同一檔案），會回報錯誤。目前支援 PNG、JPG、JPEG、WebP、BMP、TIF、TIFF（含大寫副檔名）。
 使用 `svgconverter --help` 可查看完整選項。`vectorize` 模式需要安裝選用的
 `vectorize` extra。
 
@@ -224,7 +225,7 @@ print(metric.input_bytes, metric.embedded_raster_bytes, metric.svg_bytes)
 ```
 
 `convert_file()` 會回傳輸出 `pathlib.Path`。資料夾轉換則回傳 `BatchResult`，其中包含成功檔案與
-逐檔錯誤，單一壞檔不會使整批工作中斷。`convert_paths()` 可接收檔案與資料夾的混合輸入；
+逐檔錯誤，單一壞檔或無法讀取的資料夾不會使整批工作中斷。`convert_paths()` 可接收檔案與資料夾的混合輸入；
 批次既有輸出預設列為略過，指定 `overwrite=True` 才會覆寫。`EmbedOptions` 預設不啟用；未設定時
 embed 模式會使用原始點陣 bytes。`convert_file_with_metrics()` 與 `BatchResult.metrics` 會回報來源、
 嵌入點陣與 SVG 的 byte 大小。

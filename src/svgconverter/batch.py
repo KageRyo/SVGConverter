@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import errno
+import os
+import stat
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -27,6 +30,8 @@ from .paths import ensure_within_root, resolve_allowed_root
 
 Candidate = tuple[Path, Path]
 FileConverter = Callable[..., ConversionMetrics]
+# Dangling and looping links are ignored like any other entry that is not a file.
+_NOT_A_FILE_ERRORS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})
 
 
 def validate_output_directory(destination_directory: Path) -> None:
@@ -43,26 +48,54 @@ def directory_candidates(
     destination_directory: Path,
     *,
     recursive: bool,
-) -> list[Candidate]:
-    """Plan supported source files and their relative output paths."""
+) -> tuple[list[Candidate], list[ConversionFailure]]:
+    """Plan supported source files and report entries that cannot be read.
 
-    entries = source_directory.rglob("*") if recursive else source_directory.iterdir()
-    sources = sorted(
-        (
-            path
-            for path in entries
-            if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS
-        ),
-        key=lambda path: str(path.relative_to(source_directory)).casefold(),
-    )
-    return [
+    An unreadable directory or file becomes a failure, so the remaining images
+    are still converted without the scan passing as complete.
+    """
+
+    def sort_key(path: Path) -> str:
+        return str(path.relative_to(source_directory)).casefold()
+
+    sources: list[Path] = []
+    errors: dict[Path, OSError] = {}
+
+    def record_directory_error(error: OSError) -> None:
+        errors[Path(error.filename or source_directory)] = error
+
+    # Path.rglob() silently skips directories that it cannot read.
+    for root, directories, names in os.walk(
+        source_directory, onerror=record_directory_error
+    ):
+        if not recursive:
+            directories.clear()
+        for path in (Path(root, name) for name in names):
+            if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+                continue
+            try:
+                if stat.S_ISREG(os.stat(path).st_mode):
+                    sources.append(path)
+            except OSError as error:
+                if error.errno not in _NOT_A_FILE_ERRORS:
+                    errors[path] = error
+
+    candidates = [
         (
             source,
             destination_directory
             / source.relative_to(source_directory).with_suffix(".svg"),
         )
-        for source in sources
+        for source in sorted(sources, key=sort_key)
     ]
+    failures = [
+        ConversionFailure(
+            input_path=path,
+            error=InputPathError(f"Cannot read {path}: {errors[path]}"),
+        )
+        for path in sorted(errors, key=sort_key)
+    ]
+    return candidates, failures
 
 
 def _directory_output(
@@ -101,7 +134,7 @@ def path_candidates(
     recursive: bool,
     allowed_root: str | Path | None = None,
 ) -> tuple[list[Candidate], list[ConversionFailure]]:
-    """Plan file and directory inputs while preserving missing-file failures."""
+    """Plan file and directory inputs while preserving unreadable-input failures."""
 
     path_root = resolve_allowed_root(allowed_root)
     source_paths = tuple(
@@ -119,24 +152,27 @@ def path_candidates(
     if destination_directory is not None:
         validate_output_directory(destination_directory)
 
-    directory_inputs = tuple(path for path in source_paths if path.is_dir())
+    # Unlike Path methods, os.path checks never raise for inaccessible parents.
+    directory_inputs = tuple(path for path in source_paths if os.path.isdir(path))
     prefix_directories = len(directory_inputs) > 1
     candidates: list[Candidate] = []
     initial_failures: list[ConversionFailure] = []
     for source in source_paths:
-        if source.is_dir():
+        if os.path.isdir(source):
             directory_output = _directory_output(
                 source,
                 destination_directory,
                 prefix_directories=prefix_directories,
             )
-            candidates.extend(
-                directory_candidates(source, directory_output, recursive=recursive)
+            discovered, unreadable = directory_candidates(
+                source, directory_output, recursive=recursive
             )
+            candidates.extend(discovered)
+            initial_failures.extend(unreadable)
             continue
 
         candidate = _file_candidate(source, destination_directory)
-        if not source.exists():
+        if not os.path.exists(source):
             initial_failures.append(_missing_file_failure(source))
             continue
         candidates.append(candidate)
@@ -169,6 +205,26 @@ def _colliding_destinations(
     return sources_by_destination, colliding_destinations
 
 
+def _file_id(path: Path) -> tuple[int, int] | None:
+    try:
+        status = path.stat()
+    except OSError:
+        return None
+    return status.st_dev, status.st_ino
+
+
+def _input_destinations(candidates: Iterable[Candidate]) -> set[Path]:
+    """Return destinations that are the same file as any input in the batch."""
+
+    candidates = tuple(candidates)
+    input_ids = {_file_id(source) for source, _ in candidates} - {None}
+    return {
+        destination
+        for _, destination in candidates
+        if _file_id(destination) in input_ids
+    }
+
+
 def _collision_failure(
     source: Path,
     destination: Path,
@@ -191,6 +247,7 @@ def _process_candidate(
     destination: Path,
     *,
     colliding_destinations: set[Path],
+    input_destinations: set[Path],
     sources_by_destination: dict[Path, list[Path]],
     convert_file: FileConverter,
     overwrite: bool,
@@ -223,6 +280,17 @@ def _process_candidate(
                 reason="output already exists",
             ),
             None,
+        )
+    if destination in input_destinations:
+        return (
+            None,
+            None,
+            ConversionFailure(
+                input_path=source,
+                error=InputPathError(
+                    f"Output path is the same file as an input image: {destination}"
+                ),
+            ),
         )
     try:
         metric = convert_file(
@@ -282,6 +350,7 @@ def convert_candidates(
     sources_by_destination, colliding_destinations = _colliding_destinations(
         unique_candidates
     )
+    input_destinations = _input_destinations(unique_candidates)
 
     converted: list[Path] = []
     skipped: list[ConversionSkip] = []
@@ -297,6 +366,7 @@ def convert_candidates(
             source,
             destination,
             colliding_destinations=colliding_destinations,
+            input_destinations=input_destinations,
             sources_by_destination=sources_by_destination,
             convert_file=convert_file,
             overwrite=overwrite,

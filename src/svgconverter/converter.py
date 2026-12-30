@@ -326,7 +326,8 @@ def convert_file_with_metrics(
 
     ``output_path`` defaults to the input filename with an ``.svg`` suffix.
     Parent directories for an explicit output path are created automatically.
-    Existing outputs are preserved unless ``overwrite=True`` is provided.
+    Existing outputs are preserved unless ``overwrite=True`` is provided. An
+    output that is the same file as the input raises ``InputPathError``.
 
     ``mode="embed"`` stores the original raster bytes in an SVG ``<image>``
     element unless enabled ``embed_options`` request preprocessing. TIFF inputs
@@ -350,6 +351,12 @@ def convert_file_with_metrics(
         else source.with_suffix(".svg")
     )
 
+    # Publishing replaces the destination, so it must never be the source itself
+    # under another spelling, a symlink, or a hard link.
+    if destination.exists() and destination.samefile(source):
+        raise InputPathError(
+            f"Output path is the same file as the input image: {destination}"
+        )
     if destination.exists() and not overwrite:
         raise OutputExistsError(
             f"Output already exists: {destination}. Pass overwrite=True to replace it."
@@ -452,9 +459,10 @@ def convert_directory(
     _validate_embed_options(mode, embed_options)
     path_root = resolve_allowed_root(allowed_root)
     source_directory = ensure_within_root(directory, path_root, label="Input directory")
-    if not source_directory.exists():
+    # Unlike Path methods, os.path checks never raise for inaccessible parents.
+    if not os.path.exists(source_directory):
         raise InputPathError(f"Input directory does not exist: {source_directory}")
-    if not source_directory.is_dir():
+    if not os.path.isdir(source_directory):
         raise InputPathError(f"Input path is not a directory: {source_directory}")
 
     destination_directory = (
@@ -463,10 +471,11 @@ def convert_directory(
         else source_directory
     )
     validate_output_directory(destination_directory)
+    candidates, initial_failures = directory_candidates(
+        source_directory, destination_directory, recursive=recursive
+    )
     return convert_candidates(
-        directory_candidates(
-            source_directory, destination_directory, recursive=recursive
-        ),
+        candidates,
         convert_file=convert_file_with_metrics,
         overwrite=overwrite,
         mode=mode,
@@ -475,6 +484,7 @@ def convert_directory(
         allowed_root=path_root,
         progress_callback=progress_callback,
         should_cancel=should_cancel,
+        initial_failures=initial_failures,
     )
 
 

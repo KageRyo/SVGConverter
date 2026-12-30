@@ -59,13 +59,19 @@ def test_json_single_file_reports_unicode_paths_and_exact_sizes(
     assert capsys.readouterr().out == captured.out
 
 
+@pytest.mark.parametrize("damage", ["unrecognized", "truncated"])
 def test_json_directory_continues_after_bad_image_and_reports_partial_failure(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], damage: str
 ) -> None:
     directory = tmp_path / "來源"
     source = create_image(directory / "有效.png")
     bad = directory / "broken.png"
-    bad.write_bytes(b"not an image")
+    if damage == "truncated":
+        # Drop the 12-byte IEND chunk and the last byte of the IDAT checksum.
+        png = create_image(bad).read_bytes()
+        bad.write_bytes(png[:-13])
+    else:
+        bad.write_bytes(b"not an image")
     output = tmp_path / "輸出"
 
     assert main([str(directory), "--output-dir", str(output), "--json"]) == 1
@@ -78,6 +84,7 @@ def test_json_directory_continues_after_bad_image_and_reports_partial_failure(
     assert report["converted"][0]["input_path"] == str(source)
     assert report["converted"][0]["output_path"] == str(output / "有效.svg")
     assert report["failed"][0]["input_path"] == str(bad)
+    assert not (output / "broken.svg").exists()
     assert report["failed"][0]["error_type"] == "ConversionError"
     assert report["failed"][0]["error"]
     assert report["sizes"]["input_bytes"] == source.stat().st_size
