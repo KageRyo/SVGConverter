@@ -113,6 +113,8 @@ svgconverter image.png photo.jpg --output-dir ./svg-output
 
 For batch conversion, existing output SVGs are skipped unless `--overwrite` is
 supplied; the final summary reports converted, skipped, and failed items.
+`--overwrite` never replaces an input image: an output path that is the same file
+as an input, including through a symlink or hard link, is reported as an error.
 Supported inputs are PNG, JPG, JPEG, WebP, BMP, TIF, and TIFF (including
 upper-case extensions). Run `svgconverter --help` for all options. Vectorize
 mode requires the optional `vectorize` extra.

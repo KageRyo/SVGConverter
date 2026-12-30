@@ -106,7 +106,8 @@ svgconverter image.png photo.jpg --output-dir ./svg-output
 ```
 
 批次轉換時，除非指定 `--overwrite`，既有 SVG 輸出檔會列為略過；最後摘要會列出
-轉換成功、略過與失敗數量。目前支援 PNG、JPG、JPEG、WebP、BMP、TIF、TIFF（含大寫副檔名）。
+轉換成功、略過與失敗數量。`--overwrite` 不會覆寫輸入影像：輸出路徑若與輸入是同一個檔案
+（包含透過 symlink 或 hard link 指向同一檔案），會回報錯誤。目前支援 PNG、JPG、JPEG、WebP、BMP、TIF、TIFF（含大寫副檔名）。
 使用 `svgconverter --help` 可查看完整選項。`vectorize` 模式需要安裝選用的
 `vectorize` extra。
 
