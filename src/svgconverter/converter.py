@@ -8,6 +8,7 @@ separate optional mode.
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -77,6 +78,9 @@ __all__ = [
     "convert_file_with_metrics",
     "convert_paths",
 ]
+
+_VALIDATION_CHUNK_BYTES = 64 * 1024
+_BASE64_CHUNK = re.compile(rb"[A-Za-z0-9+/]{%d}" % _VALIDATION_CHUNK_BYTES)
 
 
 def _validate_mode(mode: ConversionMode) -> None:
@@ -230,7 +234,13 @@ def _parse_svg_document(output: BinaryIO, destination: Path) -> None:
     parser.EndDoctypeDeclHandler = end_doctype
     parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_ALWAYS)
     try:
-        parser.ParseFile(output)
+        while chunk := output.read(_VALIDATION_CHUNK_BYTES):
+            # Expat buffers a whole tag, so skip the inside of an embedded image.
+            # Leaving out plain base64 characters does not affect well-formedness,
+            # and only an image payload has a run that fills a chunk.
+            if not _BASE64_CHUNK.fullmatch(chunk):
+                parser.Parse(chunk, False)
+        parser.Parse(b"", True)
         if strict_parser is not None:
             strict_parser.Parse(b"", True)
     finally:

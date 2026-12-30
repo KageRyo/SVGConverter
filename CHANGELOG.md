@@ -13,6 +13,12 @@ This project follows [Semantic Versioning](https://semver.org/) and uses
   `svgconverter.preview_process.create_preview()`, `--timeout` in the preview
   command, and a field in the GUI's advanced settings. The default is no limit.
 
+### Changed
+
+- Embed mode copies the original image into the SVG in small chunks and checks
+  the result without loading it. A 100 MiB BMP now needs about 2 MiB of extra
+  memory instead of 500 MiB, and the SVG output is byte-identical.
+
 ### Fixed
 
 - Batch conversion reports directories and files that cannot be read as per-file
